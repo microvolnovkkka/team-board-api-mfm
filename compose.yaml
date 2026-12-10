@@ -1,0 +1,34 @@
+name: team_board_mfm
+services:
+  db:
+    image: postgres:18-bookworm
+    container_name: board_pg_mfm
+    environment:
+      POSTGRES_DB: board
+      POSTGRES_USER: board
+      POSTGRES_PASSWORD: ${BOARD_DB_PASSWORD:-board_local_mfm}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U board -d board"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  api:
+    build: .
+    image: team-board-api-mfm:local
+    container_name: board_api_mfm
+    environment:
+      DATABASE_URL: "host=db port=5432 user=board dbname=board sslmode=disable"
+      PGPASSWORD: ${BOARD_DB_PASSWORD:-board_local_mfm}
+    ports:
+      - "127.0.0.1:${BOARD_PORT:-8084}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  pgdata:
+    name: board_pgdata_mfm
+networks:
+  default:
+    name: board_net_mfm

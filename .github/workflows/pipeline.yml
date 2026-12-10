@@ -48,6 +48,7 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           tags: |
             ghcr.io/microvolnovkkka/team-board-api-mfm:latest
             ghcr.io/microvolnovkkka/team-board-api-mfm:sha-${{ github.sha }}

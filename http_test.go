@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -23,9 +22,9 @@ func request(t *testing.T, h http.Handler, method, path, body string, want int) 
 	return w.Body.Bytes()
 }
 
-func testStore(t *testing.T, dsn, file string) *Store {
+func testStore(t *testing.T, file string) *Store {
 	t.Helper()
-	s, err := openStore(dsn, file)
+	s, err := openStore(file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,8 +32,8 @@ func testStore(t *testing.T, dsn, file string) *Store {
 	return s
 }
 
-func lifecycle(t *testing.T, h http.Handler) {
-	t.Helper()
+func TestSQLiteLifecycle(t *testing.T) {
+	h := router(testStore(t, ":memory:"))
 	request(t, h, "GET", "/health", "", 200)
 	raw := request(t, h, "POST", "/api/tasks", `{"title":"  Проверить запуск  ","assignee":" Маша ","status":"todo"}`, 201)
 	var task Task
@@ -62,30 +61,21 @@ func lifecycle(t *testing.T, h http.Handler) {
 	request(t, h, "PUT", path, `{"title":"Архив","status":"done"}`, 404)
 }
 
-func TestSQLiteLifecycle(t *testing.T) { lifecycle(t, router(testStore(t, "", ":memory:"))) }
-func TestPostgresLifecycle(t *testing.T) {
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("set TEST_DATABASE_URL for the PostgreSQL integration test")
-	}
-	lifecycle(t, router(testStore(t, dsn, "")))
-}
-
 func TestSQLiteReopen(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "board.db")
-	s := testStore(t, "", file)
+	s := testStore(t, file)
 	request(t, router(s), "POST", "/api/tasks", `{"title":"После перезапуска","status":"todo"}`, 201)
 	if err := s.db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	raw := request(t, router(testStore(t, "", file)), "GET", "/api/tasks", "", 200)
+	raw := request(t, router(testStore(t, file)), "GET", "/api/tasks", "", 200)
 	if !strings.Contains(string(raw), "После перезапуска") {
 		t.Fatal(string(raw))
 	}
 }
 
 func TestInvalidRequests(t *testing.T) {
-	h := router(testStore(t, "", ":memory:"))
+	h := router(testStore(t, ":memory:"))
 	for _, body := range []string{`{"title":" ","status":"todo"}`, `{"title":"A","status":"later"}`, `{"title":"A"}`, `{"extra":42}`, `{}{}`, `{`, fmt.Sprintf(`{"title":"%s","status":"todo"}`, strings.Repeat("ж", 121)), fmt.Sprintf(`{"title":"A","status":"todo","assignee":"%s"}`, strings.Repeat("Я", 81))} {
 		request(t, h, "POST", "/api/tasks", body, 400)
 	}
@@ -102,7 +92,7 @@ func TestInvalidRequests(t *testing.T) {
 }
 
 func TestBrowserOrigins(t *testing.T) {
-	h := router(testStore(t, "", ":memory:"))
+	h := router(testStore(t, ":memory:"))
 	for _, origin := range []string{pagesOrigin, "http://localhost:5173", "https://unrelated.example"} {
 		r := httptest.NewRequest("OPTIONS", "/api/tasks", nil)
 		r.Header.Set("Origin", origin)

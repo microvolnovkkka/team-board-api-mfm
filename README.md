@@ -7,14 +7,14 @@
 Запустите Docker Desktop в режиме Linux-контейнеров. В PowerShell или терминале выполните одну строку:
 
 ```sh
-docker run -d --name board_demo_mfm -p 127.0.0.1:8084:8080 -v board_demo_data_mfm:/data ghcr.io/microvolnovkkka/team-board-api-mfm:latest
+docker run -d --name board_demo_mfm -p 127.0.0.1:8084:8080 -v board_data_mfm:/data ghcr.io/microvolnovkkka/team-board-api-mfm:latest
 ```
 
-Откройте http://localhost:8084/health и затем доску по ссылке выше. Введите `http://localhost:8084`. SQLite хранит карточки в томе `board_demo_data_mfm`. Для паузы и повторного запуска используйте `docker stop board_demo_mfm` и `docker start board_demo_mfm`.
+Откройте http://localhost:8084/health и затем доску по ссылке выше. Введите `http://localhost:8084`. SQLite хранит карточки в томе `board_data_mfm`. Для паузы и повторного запуска используйте `docker stop board_demo_mfm` и `docker start board_demo_mfm`.
 
-## Сборка из кода с PostgreSQL
+## Локальная сборка в VS Code
 
-Из корня этого репозитория запустите следующие команды. Быстрый запуск и Compose по умолчанию используют один порт. Если быстрый запуск уже работает, сначала выполните `docker stop board_demo_mfm`.
+Откройте папку сервера и встроенный терминал. Если уже работает контейнер быстрого запуска, выполните `docker stop board_demo_mfm`, чтобы освободить порт и закрыть файл БД. Из корня репозитория:
 
 ```sh
 docker compose up -d --build
@@ -22,16 +22,20 @@ docker compose ps
 docker compose logs api
 ```
 
-API доступен на том же адресе. Контейнер API подключается к службе `db:5432` в сети `board_net_mfm`. Том `board_pgdata_mfm` хранит БД. `docker compose down` остановит проект с сохранением данных. Повторный запуск — `docker compose up -d`. Быстрый запуск и Compose хранят две независимые доски. Для другого порта задайте `BOARD_PORT=8085` в локальном файле `.env` рядом с compose.yaml и введите в интерфейсе новый адрес.
+Compose собирает один сервис `api` из Dockerfile. SQLite встроена в Go-приложение. При первом обращении сервер открывает файл `/data/board.db` и создаёт таблицу `tasks` при её отсутствии. В обоих способах запуска используется один том Docker с точным именем `board_data_mfm`. Поле `name` в разделе volumes отключает префикс проекта для этого тома. При переходе между способами на одном компьютере карточки сохраняются.
+
+`docker compose down` завершает локальный запуск. После этого для быстрого запуска используйте `docker start board_demo_mfm`, если контейнер уже создан, или команду `docker run` выше. Для другого порта задайте `BOARD_PORT=8085` в локальном файле `.env` рядом с compose.yaml и введите в интерфейсе новый адрес.
 
 ## Тесты
 
-При установленных Go 1.25+ и C-компиляторе выполните `go test -race -v ./...`. Тесты используют SQLite во временной папке и в памяти. Сценарий PostgreSQL запускается при заданном `TEST_DATABASE_URL` с адресом отдельной тестовой БД. В GitHub Actions она создаётся для каждого прогона. Для запуска всех проверок только средствами Docker из корня проекта:
+При установленных Go 1.25+ и C-компиляторе выполните `go test -race -v ./...`. Сценарии создают SQLite в памяти или во временной папке. Тот же набор можно запустить только с Docker:
 
 ```sh
-docker compose -f compose.test.yaml run --build --rm tests
-docker compose -f compose.test.yaml down
+docker build --target build -t board-tests-mfm:local .
+docker run --rm board-tests-mfm:local go test -race -v ./...
 ```
+
+В терминале появятся четыре строки `--- PASS` и итоговая `PASS`. Тесты используют собственные данные. Рабочий том к тестовому контейнеру не подключается.
 
 ## Структура
 
@@ -39,9 +43,9 @@ docker compose -f compose.test.yaml down
 |---|---|
 | main.go | Выбирает хранилище и запускает HTTP-сервер |
 | http.go | Маршруты, разбор JSON, коды ответа, доступ браузера по CORS |
-| store.go | Модель карточки, правила полей и SQL для двух режимов запуска |
+| store.go | Модель карточки, правила полей и запросы SQLite |
 | http_test.go | HTTP-сценарии, ошибки, перезапуск, доступ браузера |
-| Dockerfile и compose.yaml | Сборка образа и запуск API с PostgreSQL |
+| Dockerfile и compose.yaml | Сборка образа и локальный запуск одного контейнера API |
 | docs/ | OpenAPI и HTML-страница Swagger UI |
 | .github/workflows/pipeline.yml | Проверки PR, сборка образа и публикация документации |
 

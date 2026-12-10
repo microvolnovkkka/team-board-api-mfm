@@ -12,7 +12,7 @@ func main() {
 	if file == "" {
 		file = "board.db"
 	}
-	s, err := openStore(os.Getenv("DATABASE_URL"), file)
+	s, err := openStore(file)
 	if err != nil {
 		log.Fatal(err)
 	}

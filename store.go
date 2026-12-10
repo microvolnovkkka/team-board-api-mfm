@@ -4,12 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 	"unicode/utf8"
 
-	_ "github.com/lib/pq"
 	_ "github.com/mattn/go-sqlite3"
 )
 
@@ -26,26 +24,18 @@ type Task struct {
 
 type Store struct{ db *sql.DB }
 
-func openStore(dsn, file string) (*Store, error) {
-	driver, source := "sqlite3", file
-	idColumn := "INTEGER PRIMARY KEY AUTOINCREMENT"
-	if dsn != "" {
-		driver, source = "postgres", dsn
-		idColumn = "BIGSERIAL PRIMARY KEY"
-	}
-	db, err := sql.Open(driver, source)
+func openStore(file string) (*Store, error) {
+	db, err := sql.Open("sqlite3", file)
 	if err != nil {
 		return nil, err
 	}
-	if driver == "sqlite3" {
-		db.SetMaxOpenConns(1)
-	}
+	db.SetMaxOpenConns(1)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	_, err = db.ExecContext(ctx, fmt.Sprintf(`CREATE TABLE IF NOT EXISTS tasks (
-   id %s, title TEXT NOT NULL, assignee TEXT NOT NULL,
+	_, err = db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS tasks (
+   id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, assignee TEXT NOT NULL,
    status TEXT NOT NULL CHECK (status IN ('todo','doing','done'))
- )`, idColumn))
+ )`)
 	if err != nil {
 		db.Close()
 		return nil, err

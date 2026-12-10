@@ -14,7 +14,7 @@ docker run --pull=always -d --name board_demo_mfm -p 127.0.0.1:8084:8080 -v boar
 
 ## Сборка из кода
 
-Откройте этот репозиторий в VS Code. Если работает демо-контейнер, остановите его командой выше. Из папки с `compose.yaml` выполните `docker compose up -d --build`. Docker соберёт образ `team-board-api-mfm:local` и запустит один сервис `api`. Команда `docker compose ps` из этой папки покажет `board_api_mfm` и порт 8084.
+Откройте этот репозиторий в VS Code. Если работает демо-контейнер, остановите его командой выше. Из папки с `compose.yaml` выполните `docker compose up -d --build`. Compose соберёт образ из текущей папки и запустит сервис `api`. Команда `docker compose ps` покажет сервис и привязку порта 8084 к порту 8080 контейнера.
 
 Оба варианта подключают том `board_data_mfm` к `/data`. Для возврата к демо выполните в папке проекта `docker compose down`, затем из любой папки — `docker start board_demo_mfm`, если он уже создан. Карточки останутся в томе.
 
@@ -24,7 +24,7 @@ docker run --pull=always -d --name board_demo_mfm -p 127.0.0.1:8084:8080 -v boar
 
 ```sh
 docker compose build api
-docker run --rm -e GOCACHE=/tmp/go-cache team-board-api-mfm:local go test -race -v ./...
+docker run --rm -e GOCACHE=/tmp/go-cache team_board_mfm-api go test -race -v ./...
 ```
 
 Первая команда собирает образ, вторая запускает четыре теста с отдельными временными базами. Успешный результат — четыре строки `--- PASS` и итоговая `PASS`.
